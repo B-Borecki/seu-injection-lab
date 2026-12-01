@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : SENSOR_ECC
+Samples          : 2500
+Total            : 48146695
+Total/sample     : 19258.68
+---------------------------
+
+Technical checks
+Unique TBs       : 588
+Trace executions : 7772663
+Unknown TBs      : 0

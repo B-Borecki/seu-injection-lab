@@ -107,3 +107,8 @@ void UsageFault_Handler(void)
 void Default_Handler(void) {
   qemu_exit(1);
 }
+
+void vApplicationIdleHook(void)
+{
+    __asm volatile ("wfi" ::: "memory");
+}

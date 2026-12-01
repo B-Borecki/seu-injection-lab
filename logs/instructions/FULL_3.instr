@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : FULL
+Samples          : 2500
+Total            : 68908593
+Total/sample     : 27563.44
+---------------------------
+
+Technical checks
+Unique TBs       : 608
+Trace executions : 10197230
+Unknown TBs      : 0

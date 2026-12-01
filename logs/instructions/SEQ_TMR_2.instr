@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : SEQ_TMR
+Samples          : 2500
+Total            : 27081885
+Total/sample     : 10832.75
+---------------------------
+
+Technical checks
+Unique TBs       : 560
+Trace executions : 4071054
+Unknown TBs      : 0

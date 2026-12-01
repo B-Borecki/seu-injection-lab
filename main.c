@@ -8,17 +8,17 @@
   #define SEU_ENABLE 1
   #define QUEUE_PROTECT_ENABLE 1
   #define SEQ_TMR_ENABLE 1
-#elif defined(EXPERIMENT_CMD_CLAMP)
-  #define SEU_ENABLE 1
-  #define QUEUE_PROTECT_ENABLE 1
-  #define SEQ_TMR_ENABLE 1
-  #define CLAMP_ENABLE 1
 #elif defined(EXPERIMENT_SENSOR_ECC)
   #define SEU_ENABLE 1
   #define QUEUE_PROTECT_ENABLE 1
   #define SEQ_TMR_ENABLE 1
-  #define CLAMP_ENABLE 1
   #define SENSOR_ECC_ENABLE 1
+#elif defined(EXPERIMENT_CMD_CLAMP)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 1
+  #define SEQ_TMR_ENABLE 1
+  #define SENSOR_ECC_ENABLE 1
+  #define CLAMP_ENABLE 1
 #elif defined(EXPERIMENT_FULL)
   #define SEU_ENABLE 1
   #define SEQ_TMR_ENABLE 1
@@ -33,6 +33,45 @@
   #define SENSOR_ECC_ENABLE 0
   #define QUEUE_PROTECT_ENABLE 0
   #define CLAMP_ENABLE 0
+#elif defined(EXPERIMENT_NO_QUEUE_PROTECT)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 0
+  #define SEQ_TMR_ENABLE 1
+  #define SENSOR_ECC_ENABLE 1
+  #define CLAMP_ENABLE 1
+  #define SENSOR_PREV_ECC_ENABLE 1
+#elif defined(EXPERIMENT_NO_SEQ_TMR)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 1
+  #define SEQ_TMR_ENABLE 0
+  #define SENSOR_ECC_ENABLE 1
+  #define CLAMP_ENABLE 1
+  #define SENSOR_PREV_ECC_ENABLE 1
+#elif defined(EXPERIMENT_NO_SENSOR_ECC)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 1
+  #define SEQ_TMR_ENABLE 1
+  #define SENSOR_ECC_ENABLE 0
+  #define CLAMP_ENABLE 1
+  #define SENSOR_PREV_ECC_ENABLE 1
+#elif defined(EXPERIMENT_NO_CMD_CLAMP)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 1
+  #define SEQ_TMR_ENABLE 1
+  #define SENSOR_ECC_ENABLE 1
+  #define CLAMP_ENABLE 0
+  #define SENSOR_PREV_ECC_ENABLE 1
+#elif defined(EXPERIMENT_NO_PREV_ECC)
+  #define SEU_ENABLE 1
+  #define QUEUE_PROTECT_ENABLE 1
+  #define SEQ_TMR_ENABLE 1
+  #define SENSOR_ECC_ENABLE 1
+  #define CLAMP_ENABLE 1
+  #define SENSOR_PREV_ECC_ENABLE 0
+#endif
+#ifdef INSTRUCTION_BENCHMARK
+  #undef SEU_ENABLE
+  #define SEU_ENABLE 0
 #endif
 
 #ifndef SEU_ENABLE
@@ -57,10 +96,6 @@
   #define SEU_IN_DATA_AND_BSS 0
 #endif
 
-#if SENSOR_PREV_ECC_ENABLE && !SENSOR_ECC_ENABLE
-#error "SENSOR_PREV_ECC_ENABLE requires SENSOR_ECC_ENABLE"
-#endif
-
 #ifndef SEU_SEED
 #define SEU_SEED 0x12345678u
 #endif
@@ -73,7 +108,7 @@
 #include "semphr.h"
 
 #ifndef MAX_SEQ
-#define MAX_SEQ 1000
+#define MAX_SEQ 2500
 #endif
 #define K  8
 #define CMD_M_MAX  2500
@@ -94,7 +129,7 @@ typedef struct
     int32_t bx;
     int32_t by;
     int32_t bz;
-#if SENSOR_ECC_ENABLE
+#if SENSOR_ECC_ENABLE || SENSOR_PREV_ECC_ENABLE
     uint8_t ecc[4];
 #endif
 } sensor_sample;
@@ -173,7 +208,13 @@ static volatile uint32_t ecc_sensor_corrections = 0;
 static volatile uint32_t ecc_prev_corrections = 0;
 static volatile uint32_t detected_disturbances = 0;
 
-static SemaphoreHandle_t sample_completed;
+static uint32_t seu_hits_sample_sensor = 0;
+static uint32_t seu_hits_sample_controller = 0;
+static uint32_t seu_hits_prev_sample = 0;
+static uint32_t seu_hits_cmd_controller = 0;
+static uint32_t seu_hits_cmd_actuator = 0;
+static uint32_t seu_hits_seq = 0;
+static uint32_t seu_hits_other = 0;
 
 #if QUEUE_PROTECT_ENABLE
 
@@ -294,13 +335,13 @@ static uint8_t crc8(uint8_t *data, int len)
 #if SEQ_TMR_ENABLE
 // Chroniony licznik sekwencji
 __attribute__((section(".seu_section")))
-static uint32_t seq_tmr[3] = {0, 0, 0};
+static uint32_t seq[3] = {0, 0, 0};
 
 static uint32_t get_seq(void)
 {
-  uint32_t a = seq_tmr[0];
-  uint32_t b = seq_tmr[1];
-  uint32_t c = seq_tmr[2];
+  uint32_t a = seq[0];
+  uint32_t b = seq[1];
+  uint32_t c = seq[2];
 
   if (a == b && b == c)
   {
@@ -309,8 +350,8 @@ static uint32_t get_seq(void)
 
   if (a == b)
   {
-    seq_tmr[1] = a;
-    seq_tmr[2] = a;
+    seq[1] = a;
+    seq[2] = a;
     detected_disturbances++;
     tmr_corrections++;
     return a;
@@ -318,8 +359,8 @@ static uint32_t get_seq(void)
 
   if (a == c)
   {
-    seq_tmr[1] = a;
-    seq_tmr[2] = a;
+    seq[1] = a;
+    seq[2] = a;
     detected_disturbances++;
     tmr_corrections++;
     return a;
@@ -327,8 +368,8 @@ static uint32_t get_seq(void)
 
   if (b == c)
   {
-    seq_tmr[0] = b;
-    seq_tmr[2] = b;
+    seq[0] = b;
+    seq[2] = b;
     detected_disturbances++;
     tmr_corrections++;
     return b;
@@ -341,18 +382,16 @@ static uint32_t get_seq(void)
 static void inc_seq(void)
 {
   uint32_t new_seq = get_seq() + 1;
-  seq_tmr[0] = new_seq;
-  seq_tmr[1] = new_seq;
-  seq_tmr[2] = new_seq;
-
-  /* zmienna do liczenia referencji */ expected_seq++;
+  seq[0] = new_seq;
+  seq[1] = new_seq;
+  seq[2] = new_seq;
 }
 
 #else
   __attribute__((section(".seu_section")))
   static uint32_t seq = 0;
   static uint32_t get_seq(void) { return seq; }
-  static void inc_seq(void) { seq++; /* zmienna do liczenia referencji */ expected_seq++;}
+  static void inc_seq(void) { seq++;}
 
 #endif
 
@@ -402,7 +441,7 @@ static void clamp_cmd(coil_cmd *cmd)
 
 #endif
 
-#if SENSOR_ECC_ENABLE
+#if SENSOR_ECC_ENABLE || SENSOR_PREV_ECC_ENABLE
 
 typedef enum
 {
@@ -611,39 +650,7 @@ static void task_sensor(void *arg)
   const int32_t BY = -5000;
   const int32_t BZ = 12000;
 
-  uart_puts("[ADDR] cmd_controller.my=");
-  uart_puthex_u32((uint32_t)&cmd_controller.my);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] cmd_actuator.my=");
-  uart_puthex_u32((uint32_t)&cmd_actuator.my);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] moment_y=");
-  uart_puthex_u32((uint32_t)&moment_y);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] prev_sample.by=");
-  uart_puthex_u32((uint32_t)&prev_sample.by);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] sample_controller.by=");
-  uart_puthex_u32((uint32_t)&sample_controller.by);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] sample_sensor.bz=");
-  uart_puthex_u32((uint32_t)&sample_sensor.bz);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] sample_controller.bz=");
-  uart_puthex_u32((uint32_t)&sample_controller.bz);
-  uart_puts("\r\n");
-
-  uart_puts("[ADDR] prev_sample.bz=");
-  uart_puthex_u32((uint32_t)&prev_sample.bz);
-  uart_puts("\r\n");
-
-  while (1)
+  while (sample_count < MAX_SEQ)
   {
     uint32_t seq = get_seq();
     
@@ -673,10 +680,10 @@ static void task_sensor(void *arg)
     xQueueSend(get_sensor_samples(), &sample_sensor, portMAX_DELAY);
 
     sample_count++;
-    xSemaphoreTake(sample_completed, portMAX_DELAY);
     inc_seq();
     vTaskDelay(pdMS_TO_TICKS(SENSOR_MS));
   }
+  vTaskDelete(NULL);
 }
 
 // CONTROLLER, przetwarza próbki na komendy dla cewek
@@ -691,8 +698,13 @@ static void task_controller(void *arg)
   #endif
 
     prev_sample = sample_controller;
+    #if SENSOR_PREV_ECC_ENABLE
+        prev_sample.ecc[0] = ecc_encode32(prev_sample.seq);
+        prev_sample.ecc[1] = ecc_encode32(prev_sample.bx);
+        prev_sample.ecc[2] = ecc_encode32(prev_sample.by);
+        prev_sample.ecc[3] = ecc_encode32(prev_sample.bz);
+    #endif
     good_samples++;
-    xSemaphoreGive(sample_completed);
   }
 
   while (1)
@@ -733,6 +745,12 @@ static void task_controller(void *arg)
     xQueueSend(get_coil_cmds(), &cmd_controller, portMAX_DELAY);
 
     prev_sample = sample_controller;
+    #if SENSOR_PREV_ECC_ENABLE
+        prev_sample.ecc[0] = ecc_encode32(prev_sample.seq);
+        prev_sample.ecc[1] = ecc_encode32(prev_sample.bx);
+        prev_sample.ecc[2] = ecc_encode32(prev_sample.by);
+        prev_sample.ecc[3] = ecc_encode32(prev_sample.bz);
+    #endif
   }
 }
 
@@ -747,8 +765,10 @@ static void task_actuator(void *arg)
   
     int32_t mx_ref, my_ref, mz_ref;
 
+    expected_seq++;
+
     // oblicz referencję
-    compute_reference(expected_seq, cmd_actuator.prev_seq, &mx_ref, &my_ref, &mz_ref);
+    compute_reference(expected_seq, expected_seq-1, &mx_ref, &my_ref, &mz_ref);
 
     // błąd = suma bezwzględnych różnic na każdej osi
     int64_t ex = (int64_t)cmd_actuator.mx - (int64_t)mx_ref;
@@ -773,131 +793,113 @@ static void task_actuator(void *arg)
       uart_puts(" err=");
       uart_putdec_u64(err);
       uart_puts("\r\n");
-
-      uart_puts("[DEBUG ERR] seq=");
-      uart_putdec_u32(cmd_actuator.seq);
-
-      uart_puts(" prev_seq=");
-      uart_putdec_u32(cmd_actuator.prev_seq);
-
-      uart_puts(" expected_seq=");
-      uart_putdec_u32(expected_seq);
-
-      uart_puts("\r\n");
-
-      uart_puts("[DEBUG CMD] in actuator mx=");
-      uart_puthex_i32(cmd_actuator.mx);
-
-      uart_puts(" my=");
-      uart_puthex_i32(cmd_actuator.my);
-
-      uart_puts(" mz=");
-      uart_puthex_i32(cmd_actuator.mz);
-
-      uart_puts("\r\n");
-
-      uart_puts("After clamp mx=");
-      uart_puthex_i32(debug_cmd_after_clamp.mx);
-
-      uart_puts(" my=");
-      uart_puthex_i32(debug_cmd_after_clamp.my);
-
-      uart_puts(" mz=");
-      uart_puthex_i32(debug_cmd_after_clamp.mz);
-
-      uart_puts("\r\n");
-
-      uart_puts("[DEBUG REF] mx=");
-      uart_puthex_i32(mx_ref);
-
-      uart_puts(" my=");
-      uart_puthex_i32(my_ref);
-
-      uart_puts(" mz=");
-      uart_puthex_i32(mz_ref);
-
-      uart_puts("\r\n");
-
-      uart_puts("[DEBUG DIFF] ex=");
-      uart_putdec_u64((uint64_t)ex);
-
-      uart_puts(" ey=");
-      uart_putdec_u64((uint64_t)ey);
-
-      uart_puts(" ez=");
-      uart_putdec_u64((uint64_t)ez);
-
-      uart_puts("\r\n");
     }
     else
     {
       good_samples++;
     }
 
-    if (sample_count >= MAX_SEQ)
+    if (expected_seq >= MAX_SEQ-1)
     {
-        uart_puts("[END]\r\n");
+      size_t heap_min_free = xPortGetMinimumEverFreeHeapSize();
+      size_t heap_max_allocated = configTOTAL_HEAP_SIZE - heap_min_free;
 
-        uart_puts("samples=");
-        uart_putdec_u32(sample_count);
-        uart_puts("\r\n");
+      uart_puts("heap min free=");
+      uart_putdec_u64((uint64_t)heap_min_free);
+      uart_puts("\r\n");
 
-        uart_puts("SEUs=");
-        uart_putdec_u32(seu_count);
-        uart_puts("\r\n");
+      uart_puts("heap max allocated=");
+      uart_putdec_u64((uint64_t)heap_max_allocated);
+      uart_puts("\r\n");
 
-        uart_puts("good samples=");
-        uart_putdec_u32(good_samples);
-        uart_puts("\r\n");
+      uart_puts("[END]\r\n");
 
-        uart_puts("errors=");
-        uart_putdec_u32(error_count);
-        uart_puts("\r\n");
+      uart_puts("samples=");
+      uart_putdec_u32(sample_count);
+      uart_puts("\r\n");
 
-        uart_puts("samples omitted=");
-        uart_putdec_u32(omitted_samples);
-        uart_puts("\r\n");
+      uart_puts("SEUs=");
+      uart_putdec_u32(seu_count);
+      uart_puts("\r\n");
 
-        uart_puts("max error=");
-        uart_putdec_u64(max_error);
-        uart_puts("\r\n");
+      uart_puts("good samples=");
+      uart_putdec_u32(good_samples);
+      uart_puts("\r\n");
 
-        uart_puts("detected disturbances=");
-        uart_putdec_u32(detected_disturbances);
-        uart_puts("\r\n");
+      uart_puts("errors=");
+      uart_putdec_u32(error_count);
+      uart_puts("\r\n");
 
-        uart_puts("tmr corrections=");
-        uart_putdec_u32(tmr_corrections);
-        uart_puts("\r\n");
+      uart_puts("samples omitted=");
+      uart_putdec_u32(omitted_samples);
+      uart_puts("\r\n");
 
-        uart_puts("dmr corrections=");
-        uart_putdec_u32(dmr_corrections);
-        uart_puts("\r\n");
+      uart_puts("max error=");
+      uart_putdec_u64(max_error);
+      uart_puts("\r\n");
 
-        uart_puts("ecc corrections=");
-        uart_putdec_u32(ecc_corrections);
-        uart_puts("\r\n");
+      uart_puts("detected disturbances=");
+      uart_putdec_u32(detected_disturbances);
+      uart_puts("\r\n");
 
-        uart_puts("ecc sensor corrections=");
-        uart_putdec_u32(ecc_sensor_corrections);
-        uart_puts("\r\n");
+      uart_puts("tmr corrections=");
+      uart_putdec_u32(tmr_corrections);
+      uart_puts("\r\n");
 
-        uart_puts("ecc prev corrections=");
-        uart_putdec_u32(ecc_prev_corrections);
-        uart_puts("\r\n");
+      uart_puts("dmr corrections=");
+      uart_putdec_u32(dmr_corrections);
+      uart_puts("\r\n");
 
-        uart_puts("ecc uncorrectable=");
-        uart_putdec_u32(ecc_uncorrectable);
-        uart_puts("\r\n");
+      uart_puts("ecc corrections=");
+      uart_putdec_u32(ecc_corrections);
+      uart_puts("\r\n");
 
-        uart_puts("clamp activations=");
-        uart_putdec_u32(clamp_activations);
-        uart_puts("\r\n");
+      uart_puts("ecc sensor corrections=");
+      uart_putdec_u32(ecc_sensor_corrections);
+      uart_puts("\r\n");
 
-        qemu_exit(0);
+      uart_puts("ecc prev corrections=");
+      uart_putdec_u32(ecc_prev_corrections);
+      uart_puts("\r\n");
+
+      uart_puts("ecc uncorrectable=");
+      uart_putdec_u32(ecc_uncorrectable);
+      uart_puts("\r\n");
+
+      uart_puts("clamp activations=");
+      uart_putdec_u32(clamp_activations);
+      uart_puts("\r\n");
+
+      uart_puts("seu hits sample_sensor=");
+      uart_putdec_u32(seu_hits_sample_sensor);
+      uart_puts("\n");
+
+      uart_puts("seu hits sample_controller=");
+      uart_putdec_u32(seu_hits_sample_controller);
+      uart_puts("\n");
+
+      uart_puts("seu hits prev_sample=");
+      uart_putdec_u32(seu_hits_prev_sample);
+      uart_puts("\n");
+
+      uart_puts("seu hits cmd_controller=");
+      uart_putdec_u32(seu_hits_cmd_controller);
+      uart_puts("\n");
+
+      uart_puts("seu hits cmd_actuator=");
+      uart_putdec_u32(seu_hits_cmd_actuator);
+      uart_puts("\n");
+
+      uart_puts("seu hits seq=");
+      uart_putdec_u32(seu_hits_seq);
+      uart_puts("\n");
+
+      uart_puts("seu hits other=");
+      uart_putdec_u32(seu_hits_other);
+      uart_puts("\n");
+
+      qemu_exit(0);
     }
-
-    xSemaphoreGive(sample_completed);
   }
 }
 
@@ -914,6 +916,45 @@ static uint32_t xorshift32(void)
   rng_state = x;
   return x;
 }
+
+static inline uint8_t address_in_object(uintptr_t addr, const void *object, size_t size)
+{
+  uintptr_t start = (uintptr_t)object;
+  return addr >= start && addr - start < size;
+}
+
+static void count_seu_hit(uintptr_t addr)
+{
+  if (address_in_object(addr, &sample_sensor, sizeof(sample_sensor)))
+  {
+    seu_hits_sample_sensor++;
+  }
+  else if (address_in_object(addr, &sample_controller, sizeof(sample_controller)))
+  {
+    seu_hits_sample_controller++;
+  }
+  else if (address_in_object(addr, &prev_sample, sizeof(prev_sample)))
+  {
+    seu_hits_prev_sample++;
+  }
+  else if (address_in_object(addr, &cmd_controller, sizeof(cmd_controller)))
+  {
+    seu_hits_cmd_controller++;
+  }
+  else if (address_in_object(addr, &cmd_actuator, sizeof(cmd_actuator)))
+  {
+    seu_hits_cmd_actuator++;
+  }
+  else if (address_in_object(addr, &seq, sizeof(seq)))
+  {
+    seu_hits_seq++;
+  }
+  else
+  {
+    seu_hits_other++;
+  }
+}
+
 
 // zadanie wstrzykujące błędy SEU
 static void task_seu(void *arg) {
@@ -952,6 +993,8 @@ static void task_seu(void *arg) {
 
     // odwróć bit
     *target ^= (1 << bit);
+    // Rejestracja miejsca wstrzyknięcia
+    count_seu_hit((uintptr_t)target);
     seu_count++;
 
     // losowe opóźnienie od SEU_MIN_INTERVAL_MS ms do SEU_MAX_INTERVAL_MS ms
@@ -969,7 +1012,6 @@ int main(void)
 
   set_sensor_samples(xQueueCreate(8, sizeof(sensor_sample)));
   set_coil_cmds(xQueueCreate(8, sizeof(coil_cmd)));
-  sample_completed = xSemaphoreCreateBinary();
 
   xTaskCreate(task_sensor, "sensor", 256, NULL, 2, NULL);
   xTaskCreate(task_controller, "controller", 256, NULL, 2, NULL);
