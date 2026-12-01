@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <limits.h>
 
 #define UART0_BASE 0x4000C000u
 #define UARTDR     (*(volatile uint32_t *)(UART0_BASE + 0x000u))
@@ -68,12 +69,15 @@ void uart_putdec_u32(uint32_t v) {
     }
 }
 
-void uart_putdec_i32(int32_t v) {
+void uart_putdec_i32(int32_t v)
+{
     if (v < 0) {
         uart_putc('-');
-        v = -v;
+        uart_putdec_u32(u32_abs_i32(v));
     }
-    uart_putdec_u32((uint32_t)v);
+    else {
+        uart_putdec_u32((uint32_t)v);
+    }
 }
 
 void uart_puthex_u64(uint64_t v) {
@@ -85,6 +89,32 @@ void uart_puthex_u64(uint64_t v) {
   for (int i = 7; i >= 0; --i) {
     uart_putc(HEX[(v >> (i * 4)) & 0xFu]);
   }
+}
+
+void uart_putdec_u64(uint64_t v)
+{
+    if (v == 0) {
+        uart_putc('0');
+        return;
+    }
+    char buffer[20];
+    int i = 0;
+    while (v > 0) {
+        buffer[i++] = '0' + (v % 10);
+        v /= 10;
+    }
+    while (i > 0) {
+        uart_putc(buffer[--i]);
+    }
+}
+
+int32_t saturate_int32(int64_t value)
+{
+    if (value > INT32_MAX)
+        return INT32_MAX;
+    if (value < INT32_MIN)
+        return INT32_MIN;
+    return (int32_t)value;
 }
 
 const int16_t sin_table[356] = {
@@ -107,3 +137,16 @@ const int16_t sin_table[356] = {
   -616, -602, -588, -574, -559, -545, -530, -515, -500, -485, -469, -454, -438, -423, -407, -391, -375, -358, -342, -326,
   -309, -292, -276, -259, -242, -225, -208, -191, -174, -156, -139, -122, -105, -87, -70, -52, -35, -17
 };
+
+__attribute__((noreturn))
+void qemu_exit(int status)
+{
+    uint32_t args[2] = {0x20026, (uint32_t)status};
+
+    register uint32_t r0 __asm("r0") = 0x20;
+    register uint32_t *r1 __asm("r1") = args;
+
+    __asm volatile("bkpt #0xAB" :: "r"(r0), "r"(r1) : "memory");
+
+    while (1) {}
+}

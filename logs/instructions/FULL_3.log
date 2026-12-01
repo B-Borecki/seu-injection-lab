@@ -1,0 +1,26 @@
+START
+SEED=12345678
+heap min free=7744
+heap max allocated=4544
+[END]
+samples=2500
+SEUs=0
+good samples=2500
+errors=0
+samples omitted=0
+max error=0
+detected disturbances=0
+tmr corrections=0
+dmr corrections=0
+ecc corrections=0
+ecc sensor corrections=0
+ecc prev corrections=0
+ecc uncorrectable=0
+clamp activations=0
+seu hits sample_sensor=0
+seu hits sample_controller=0
+seu hits prev_sample=0
+seu hits cmd_controller=0
+seu hits cmd_actuator=0
+seu hits seq=0
+seu hits other=0

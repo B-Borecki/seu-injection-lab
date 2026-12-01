@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : QUEUE_PROTECT
+Samples          : 2500
+Total            : 27046837
+Total/sample     : 10818.73
+---------------------------
+
+Technical checks
+Unique TBs       : 551
+Trace executions : 4068984
+Unknown TBs      : 0

@@ -1,0 +1,14 @@
+make[1]: Wejście do katalogu '/home/bb_orecki/seu'
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c main.c -o main.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c startup.c -o startup.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c FreeRTOS/Source/tasks.c -o FreeRTOS/Source/tasks.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c FreeRTOS/Source/queue.c -o FreeRTOS/Source/queue.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c FreeRTOS/Source/list.c -o FreeRTOS/Source/list.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c FreeRTOS/Source/portable/GCC/ARM_CM3/port.c -o FreeRTOS/Source/portable/GCC/ARM_CM3/port.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c FreeRTOS/Source/portable/MemMang/heap_4.c -o FreeRTOS/Source/portable/MemMang/heap_4.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK -c utils.c -o utils.o
+arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O0 -g -ffreestanding -nostdlib -I. -IFreeRTOS/Source/include -IFreeRTOS/Source/portable/GCC/ARM_CM3 -Wall -Wextra -DEXPERIMENT_SENSOR_ECC -DSEU_SEED=0x12345678 -DINSTRUCTION_BENCHMARK main.o startup.o FreeRTOS/Source/tasks.o FreeRTOS/Source/queue.o FreeRTOS/Source/list.o FreeRTOS/Source/portable/GCC/ARM_CM3/port.o FreeRTOS/Source/portable/MemMang/heap_4.o utils.o -T linker.ld -nostdlib -o sift_exp.elf -lgcc
+arm-none-eabi-size sift_exp.elf > sift_exp.size
+arm-none-eabi-nm -n sift_exp.elf | grep -E '_sseu|_eseu' > sift_exp.seu_size
+arm-none-eabi-objcopy -O binary sift_exp.elf sift_exp.bin
+make[1]: Opuszczenie katalogu '/home/bb_orecki/seu'

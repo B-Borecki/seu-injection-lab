@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : BASELINE
+Samples          : 2500
+Total            : 14697883
+Total/sample     : 5879.15
+---------------------------
+
+Technical checks
+Unique TBs       : 514
+Trace executions : 1957075
+Unknown TBs      : 0

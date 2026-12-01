@@ -1,0 +1,13 @@
+---------------------------
+Dynamic instruction count
+---------------------------
+Experiment       : CMD_CLAMP
+Samples          : 2500
+Total            : 48250930
+Total/sample     : 19300.37
+---------------------------
+
+Technical checks
+Unique TBs       : 597
+Trace executions : 7144288
+Unknown TBs      : 0

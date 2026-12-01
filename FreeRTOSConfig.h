@@ -20,13 +20,14 @@
 #define configUSE_TRACE_FACILITY        1
 #define configUSE_STATS_FORMATTING_FUNCTIONS 0
 
-#define configUSE_IDLE_HOOK             0
+#define configUSE_IDLE_HOOK 1
+
 #define configUSE_TICK_HOOK             0
 #define configCHECK_FOR_STACK_OVERFLOW  0
 #define configUSE_MALLOC_FAILED_HOOK    0
 
 #define INCLUDE_vTaskDelay              1
-#define INCLUDE_vTaskDelete             0
+#define INCLUDE_vTaskDelete             1
 #define INCLUDE_vTaskSuspend            0
 #define INCLUDE_xTaskGetSchedulerState  1
 
