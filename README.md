@@ -2,12 +2,12 @@
 
 A laboratory project for implementing and analyzing software-based fault-tolerance mechanisms against Single Event Upset (SEU) errors in embedded systems.
 
-The application implements a simplified ADCS-inspired control loop running on an ARM Cortex-M3 platform under FreeRTOS. Controlled single-bit SEU injections are used to observe the behavior of the application and the implemented protection mechanisms, including:
-- Triple Modular Redundancy (TMR) for the sequence counter,
-- CRC protection of sensor samples,
+The application implements a simplified ADCS-inspired control loop running on an ARM Cortex-M3 platform under FreeRTOS. Random single-bit SEU injections are used to evaluate the following protection mechanisms:
+
 - DMR + CRC protection of queue pointers,
-- Command value clamping,
-- Combined protection mechanisms.
+- Triple Modular Redundancy (TMR) for the sequence counter,
+- ECC protection of current and previous sensor samples,
+- Command value clamping.
 
 ## Project structure
 
@@ -15,21 +15,20 @@ The application implements a simplified ADCS-inspired control loop running on an
 - `FreeRTOS/` - FreeRTOS kernel source code.
 - `utils.*` - UART support and helper functions.
 - `linker.ld` - linker script defining memory regions.
-- `instruction_counter.py` - analysis of dynamically executed instructions from QEMU instrumentation logs.
+- `instruction_counter.py` - dynamic instruction count analysis.
 - `analyze_results.py` - analysis and aggregation of experimental results.
 
 ## Experiments
 
 | Build target | Description |
-|-------------|-------------|
-| `make baseline` | Baseline version without SEU injection. |
-| `make seu_only` | SEU injection enabled without protection mechanisms. |
-| `make queue_protect` | Queue pointer protection using DMR and CRC. |
-| `make seq_tmr` | Sequence counter protection using TMR. |
-| `make sensor_crc` | CRC-based integrity checking of sensor samples. |
-| `make cmd_clamp` | Command value clamping to a defined range. |
-| `make full` | Configuration combining all implemented protection mechanisms. |
-| `make experiments` | Runs the complete experimental series for all protection configurations and SEU seeds. |
+|---|---|
+| `make baseline` | Baseline without SEU injection and protection. |
+| `make seu_only` | SEU injection without protection. |
+| `make queue_protect` | DMR + CRC protection of queue pointers. |
+| `make seq_tmr` | Adds TMR protection of the sequence counter. |
+| `make sensor_ecc` | Adds ECC protection of current sensor samples. |
+| `make cmd_clamp` | Adds command value clamping. |
+| `make full` | Adds ECC protection of previous sensor samples. |
 
 ## Running the experiments
 
@@ -37,42 +36,35 @@ The complete experimental procedure is automated using:
 
 ```bash
 make experiments
-```
-
-The target runs the baseline and all protection configurations for ten different SEU injection seeds. For each run, the program is compiled, its memory usage is recorded, and the application is executed in QEMU. The resulting logs and measurement files are stored in the logs/ directory.
-
-For each configuration, QEMU is also executed separately with instruction-level instrumentation enabled. The generated execution log is processed by instruction_counter.py to determine the number of dynamically executed instructions.
-
-After completing the experiments, the collected results can be analyzed using:
-```
 python3 analyze_results.py
 ```
-The analysis script aggregates the results from all runs and generates statistics for erroneous samples, error propagation, detected disturbances, protection mechanism activity, memory usage, and dynamically executed instructions.
 
-## Building
+The experimental procedure includes ten runs per protection configuration with different SEU seeds, an ablation study, memory usage measurements and three instruction benchmarks per configuration with SEU injection disabled.
 
-The project requires:
+Results are stored in the `logs/` directory. The analysis script generates statistics for erroneous samples, maximum errors, protection mechanism activity, SEU injection distribution, memory usage and computational overhead.
 
-arm-none-eabi-gcc
-arm-none-eabi-objcopy
-arm-none-eabi-size
-arm-none-eabi-nm
-qemu-system-arm
-make
-python3
+## Requirements
+
+- `arm-none-eabi-gcc`
+- `arm-none-eabi-objcopy`
+- `arm-none-eabi-size`
+- `arm-none-eabi-nm`
+- `qemu-system-arm`
+- `make`
+- `python3`
 
 ## Running a single configuration
 
-Individual configurations can also be built and executed directly. For example:
-```
+Individual configurations can be executed directly:
+
+```bash
 make full
 ```
-or:
-```
-make queue_protect
-make seq_tmr
-make sensor_crc
-make cmd_clamp
+
+A single instruction benchmark can be executed using:
+
+```bash
+make benchmark EXP=FULL
 ```
 
-The application is executed in QEMU using the `lm3s6965evb` machine model, which provides an emulated ARM Cortex-M3 platform. FreeRTOS is used as the real-time operating system, while SEU errors are modeled as controlled single-bit flips injected into selected program data during execution.
+The application runs in QEMU using the `lm3s6965evb` machine model. SEU errors are modeled as random single-bit flips within a dedicated memory section (`.seu_section`).
